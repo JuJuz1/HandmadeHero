@@ -1032,6 +1032,15 @@ UnloadGameCode(GameCode* gamecode) {
 
 } //namespace hm_win32
 
+DWORD WINAPI
+ThreadProc(LPVOID param) {
+    ASSERT(param);
+
+    char* str = static_cast<char*>(param);
+    OutputDebugStringA(str);
+    return 0;
+}
+
 int WINAPI
 WinMain(
     // commenting out removed C4100 warnings for unreferenced parameters
@@ -1042,6 +1051,10 @@ WinMain(
 ) {
     hm_win32::AllState allState{};
     hm_win32::GetExePathAndFilename(&allState);
+
+    const auto threadParam = "Thread started!\n";
+    DWORD threadID;
+    HANDLE threadHandle = CreateThread(nullptr, 0, ThreadProc, (void*)threadParam, 0, &threadID);
 
     // NOTE: a little string processing cause we are handmade
     Array<char, hm_win32::file_Name_Count> srcDllPath;
