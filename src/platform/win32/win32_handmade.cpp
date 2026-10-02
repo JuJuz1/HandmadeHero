@@ -51,10 +51,21 @@
 
 #include <windows.h>
 
+// From: Mmreg.h TODO: see if any impact?
+#if 1
+#    define NOMMIDS   //      Multimedia IDs are not defined
+#    define NONEWWAVE //    No new waveform types are defined except WAVEFORMATEX
+#    define NONEWRIFF //    No new RIFF forms are defined
+#    define NOJPEGDIB //    No JPEG DIB definitions
+#    define NONEWIC   //      No new Image Compressor types are defined
+#    define NOBITMAP  //     No extended bitmap info header definition
+#endif
+
 #include <Mmreg.h> // DirectSound stuff after disabling a bunch of headers...
 #include <dsound.h>
 #include <timeapi.h> // for timeBeginPeriod and TIMERR_NOERROR
 
+// CRT
 #include <cstdio> // sprintf_s
 
 #include "game/handmade.h"
