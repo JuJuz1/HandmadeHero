@@ -113,6 +113,7 @@ rem --- Compiler options -------------------------------------------------------
 
 set "cxx=cl"
 set "modeFlags=-MTd -Od -Zi"
+rem -favor:AMD64
 set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -nologo -std:c++20"
 rem /wd4100 unreferenced param /wd4189 local variable init but not referenced
 rem /wd4189 /wd4100

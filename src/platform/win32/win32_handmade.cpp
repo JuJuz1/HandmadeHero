@@ -1043,13 +1043,46 @@ UnloadGameCode(GameCode* gamecode) {
 
 } //namespace hm_win32
 
+struct WorkQueueEntry {
+    const char* stringToPrint;
+};
+
+GLOBAL i32 nextEntryPrint;
+GLOBAL i32 entryCount;
+Array<WorkQueueEntry, 256> entries;
+
+INTERNAL void
+PushString(const char* str) {
+    ASSERT(entryCount < entries.size);
+    // TODO: writes not in order
+    auto* entry = &entries[entryCount++];
+    entry->stringToPrint = str;
+}
+
+struct ThreadInfo {
+    int logicalIndex;
+};
+
 DWORD WINAPI
 ThreadProc(LPVOID param) {
     ASSERT(param);
+    ThreadInfo* threadInfo = static_cast<ThreadInfo*>(param);
 
-    char* str = static_cast<char*>(param);
-    OutputDebugStringA(str);
-    return 0;
+    while (1) {
+        if (nextEntryPrint < entryCount) {
+            // TODO: not interlocked
+            // TODO: compiler doesn't know that many threads could write
+            int entryIndex = nextEntryPrint++;
+            // TODO: reads not in order
+            auto* entry = &entries[entryIndex];
+
+            char buf[256];
+            wsprintf(buf, "Thread %u %s\n", threadInfo->logicalIndex, entry->stringToPrint);
+            OutputDebugStringA(buf);
+        }
+    }
+
+    //return 0;
 }
 
 int WINAPI
@@ -1063,9 +1096,21 @@ WinMain(
     hm_win32::AllState allState{};
     hm_win32::GetExePathAndFilename(&allState);
 
-    const auto threadParam = "Thread started!\n";
-    DWORD threadID;
-    HANDLE threadHandle = CreateThread(nullptr, 0, ThreadProc, (void*)threadParam, 0, &threadID);
+    Array<ThreadInfo, 11> threadInfo{};
+    for (i32 i{}; i < threadInfo.size; ++i) {
+        auto* info = &threadInfo[i];
+        info->logicalIndex = i;
+        DWORD threadID;
+        HANDLE threadHandle = CreateThread(nullptr, 0, ThreadProc, info, 0, &threadID);
+    }
+
+    PushString("str0 \n");
+    PushString("str1 \n");
+    PushString("str2 \n");
+    PushString("str3 \n");
+    PushString("str4 \n");
+    PushString("str5 \n");
+    PushString("str6 \n");
 
     // NOTE: a little string processing cause we are handmade
     Array<char, hm_win32::file_Name_Count> srcDllPath;

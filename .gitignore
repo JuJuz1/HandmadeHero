@@ -66,5 +66,6 @@ data/original
 # Input files
 *.hmi
 
-# ctime binary
+# ctime binary and msvc compiler options
 !misc/ctime.exe
+misc/msvc.txt
