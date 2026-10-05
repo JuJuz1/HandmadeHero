@@ -162,6 +162,7 @@ typedef struct DEBUGCycleCounter {
 #else // TODO: web, let's see sometime
 #    define BEGIN_TIMED_BLOCK(id)
 #    define END_TIMED_BLOCK(id)
+#    define END_TIMED_BLOCK_COUNTED(id, count)
 #endif
 
 //#endif

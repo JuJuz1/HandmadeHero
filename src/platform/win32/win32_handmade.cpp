@@ -1047,38 +1047,68 @@ struct WorkQueueEntry {
     const char* stringToPrint;
 };
 
-GLOBAL i32 nextEntryPrint;
-GLOBAL i32 entryCount;
+GLOBAL volatile i32 entryCompletionCount;
+GLOBAL volatile i32 nextEntryPrint;
+GLOBAL volatile i32 entryCount;
 Array<WorkQueueEntry, 256> entries;
 
+#define CompletePastWritesBeforeFutureWrites                                                       \
+    _WriteBarrier();                                                                               \
+    _mm_sfence();
+#define CompletePastReadsBeforeFutureReads _ReadBarrier();
+
 INTERNAL void
-PushString(const char* str) {
+PushString(HANDLE semaphore, const char* str) {
     ASSERT(entryCount < entries.size);
-    // TODO: writes not in order
-    auto* entry = &entries[entryCount++];
+    // TODO: SOLVED! writes not in order
+    auto* entry = &entries[entryCount];
     entry->stringToPrint = str;
+
+    // Why is this here? Isn't ReleaseSemaphore a fully featured fence anyways making this is
+    // unnecessary? Right? It's the safest option at least if the implementation of ReleaseSemaphore
+    // could vary... (you never know with software)
+    CompletePastWritesBeforeFutureWrites;
+
+    ++entryCount;
+
+    // TODO: SOLVED! wake up a thread
+    ReleaseSemaphore(semaphore, 1, 0);
 }
 
 struct ThreadInfo {
+    HANDLE semaphoreHandle;
     int logicalIndex;
 };
 
 DWORD WINAPI
 ThreadProc(LPVOID param) {
     ASSERT(param);
-    ThreadInfo* threadInfo = static_cast<ThreadInfo*>(param);
+    auto* threadInfo = static_cast<ThreadInfo*>(param);
 
     while (1) {
+        // This can pass on multiple threads simultaneously but both get a unique valid entryIndex
+        // in all cases! There should not be any race conditions here
         if (nextEntryPrint < entryCount) {
-            // TODO: not interlocked
-            // TODO: compiler doesn't know that many threads could write
-            int entryIndex = nextEntryPrint++;
-            // TODO: reads not in order
+            // TODO: SOLVED! not interlocked
+            // TODO: SOLVED! compiler doesn't know that many threads could write
+            // InterlockedIncrement should act as a fence as well
+            int entryIndex = InterlockedIncrement((LONG volatile*)&nextEntryPrint) - 1;
+            ASSERT(entryIndex >= 0 && entryIndex < entries.size);
+            char buf[256];
+            wsprintf(buf, "Thread %u calculated entryIndex %d\n", threadInfo->logicalIndex,
+                     entryIndex);
+            OutputDebugStringA(buf);
+            CompletePastReadsBeforeFutureReads;
+
+            // TODO: SOLVED! reads not in order
             auto* entry = &entries[entryIndex];
 
-            char buf[256];
-            wsprintf(buf, "Thread %u %s\n", threadInfo->logicalIndex, entry->stringToPrint);
+            wsprintf(buf, "Thread %u %s", threadInfo->logicalIndex, entry->stringToPrint);
             OutputDebugStringA(buf);
+
+            InterlockedIncrement((LONG volatile*)&entryCompletionCount);
+        } else {
+            WaitForSingleObject(threadInfo->semaphoreHandle, INFINITE);
         }
     }
 
@@ -1096,23 +1126,37 @@ WinMain(
     hm_win32::AllState allState{};
     hm_win32::GetExePathAndFilename(&allState);
 
+    const i32 initialCount = 0;
     Array<ThreadInfo, 11> threadInfo{};
+    HANDLE semaphore =
+        CreateSemaphoreEx(0, initialCount, threadInfo.size, 0, 0, SEMAPHORE_ALL_ACCESS);
+
     for (i32 i{}; i < threadInfo.size; ++i) {
         auto* info = &threadInfo[i];
         info->logicalIndex = i;
+        info->semaphoreHandle = semaphore;
+
         DWORD threadID;
         HANDLE threadHandle = CreateThread(nullptr, 0, ThreadProc, info, 0, &threadID);
     }
 
-    PushString("str0 \n");
-    PushString("str1 \n");
-    PushString("str2 \n");
-    PushString("str3 \n");
-    PushString("str4 \n");
-    PushString("str5 \n");
-    PushString("str6 \n");
+    PushString(semaphore, "str0 \n");
+    PushString(semaphore, "str1 \n");
+    PushString(semaphore, "str2 \n");
+    PushString(semaphore, "str3 \n");
+    PushString(semaphore, "str4 \n");
+    PushString(semaphore, "str5 \n");
+    PushString(semaphore, "str6 \n");
+    PushString(semaphore, "str7 \n");
+    PushString(semaphore, "str8 \n");
+    PushString(semaphore, "str9 \n");
 
-    // NOTE: a little string processing cause we are handmade
+    // Just a plain read is fine here right? should be as they are declared as volatile
+    while (entryCount != entryCompletionCount)
+        ;
+
+    // NOTE: a little string processing cause we are handmade, should just use a real length-based
+    // String struct or something...
     Array<char, hm_win32::file_Name_Count> srcDllPath;
     hm_win32::BuildGamePathFilename(&allState, "handmade.dll", srcDllPath.data_, srcDllPath.size);
     Array<char, hm_win32::file_Name_Count> tempDllPath;

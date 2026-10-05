@@ -1762,6 +1762,9 @@ extern "C" UPDATE_AND_RENDER(UpdateAndRender) {
     PRINT("\n");
 #endif
 
+    // @Debug
+    gameState->time += deltaTime;
+
 /// Normal map stuff
 #if 0
     // @Debug
@@ -1799,7 +1802,6 @@ extern "C" UPDATE_AND_RENDER(UpdateAndRender) {
     tranState->envMaps[2].zPos = 1.5f;
 
     // @Remove
-    gameState->time += deltaTime;
     const f32 angle{ //0.0f
                      gameState->time * 0.1f
     };
@@ -1870,7 +1872,7 @@ extern "C" UPDATE_AND_RENDER(UpdateAndRender) {
 
     // Funny stuff
 #if 0
-    PushSaturation(renderGroup, 0.5f + 0.5f * Sin(gameState->time * 7.0f));
+    PushSaturation(renderGroup, 0.5f + 0.5f * Sin(gameState->time * 2.0f));
 #endif
 
     RenderGroupToOutput(renderGroup, drawBuff, gameState);
