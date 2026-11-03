@@ -5,6 +5,8 @@
 
 // A classic...
 #define WIN32_LEAN_AND_MEAN
+// Supposedly very old and has no effect on modern compilers now I think
+#define WIN32_EXTRA_LEAN
 
 // Taken from <windows.h>
 // I think this lowered compile times a bit? (now on avg ~0.55s, down about ~0.1s)
