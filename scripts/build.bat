@@ -145,6 +145,8 @@ if "%mode%" == "release" (
     rem check if we should use these
     rem set "modeFlags=!modeFlags! -fp:fast -fp:except-"
     set "dllFlags=-LD"
+) else (
+    set "commonDefines=!commonDefines! -DHANDMADE_DEBUG=1"
 )
 
 set "win32Libraries=User32.lib Gdi32.lib Winmm.lib Kernel32.lib"

@@ -237,7 +237,6 @@ commonDefines=(
     #"-DBUILD_GIT_HASH=\"$gitHash\""
     #"-DBUILD_GIT_HASH_FULL=\"$gitHashFull\""
     "-DHANDMADE_INTERNAL=1"
-    "-DHANDMADE_DEBUG=1"
 )
 
 case "$platform" in
@@ -265,6 +264,8 @@ if [[ "$mode" == "release" ]]; then
     modeFlags=(
         -O3
     )
+    else
+        commonDefines+=("-DHANDMADE_DEBUG=1")
 fi
 
 # --- Common Warnings ---------------------------------------------------------
