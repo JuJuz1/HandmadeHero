@@ -63,17 +63,21 @@
 #    define NOBITMAP  //     No extended bitmap info header definition
 #endif
 
-#include <Mmreg.h> // DirectSound stuff after disabling a bunch of headers...
-#include <dsound.h>
+#include <Mmreg.h>   // DirectSound stuff after disabling a bunch of headers...
+#include <dsound.h>  // Directsound
 #include <timeapi.h> // for timeBeginPeriod and TIMERR_NOERROR
 
 // CRT
-#include <cstdio> // sprintf_s
+//#include <cstdio> // printing functions
+#include "handmade_msvc.h" // MSVC compiler stuff to get rid of CRT
 
 #include "game/handmade.h"
 #include "game/handmade_input.h"
 
 #include "win32_handmade.h"
+
+#define STB_SPRINTF_IMPLEMENTATION
+#include "stb_sprintf.h"
 
 GLOBAL bool32 gIsGameRunning;
 GLOBAL bool32 gIsGamePaused;
@@ -99,7 +103,8 @@ DEBUG_PRINT(DEBUGPrint) {
 
     va_list args;
     va_start(args, format);
-    _vsnprintf_s(buff, sizeof(buff), format, args);
+    //_vsnprintf_s(buff, sizeof(buff), format, args);
+    stbsp_vsprintf(buff, format, args);
     va_end(args);
 
     OutputDebugStringA(buff);
@@ -542,7 +547,8 @@ INTERNAL void
 GetInputFilePath(const AllState* allState, bool32 inputStream, i32 slotIndex, char* dest,
                  i32 destCount) {
     Array<char, 32> temp;
-    sprintf_s(temp.data_, "loop_edit%d_%s.hmi", slotIndex, inputStream ? "input" : "state");
+    //stbsp_sprintf(temp.data_, "loop_edit%d_%s.hmi", slotIndex, inputStream ? "input" : "state");
+    stbsp_sprintf(temp.data_, "loop_edit%d_%s.hmi", slotIndex, inputStream ? "input" : "state");
     BuildGamePathFilename(allState, temp.data_, dest, destCount);
 }
 
@@ -595,8 +601,8 @@ BeginInputPlayback(AllState* allState, i32 playingIndex) {
     const ReplayBuffer* replayBuffer{ GetReplayBuffer(allState, playingIndex) };
     if (!replayBuffer->isRecordedAtLeastOnce) {
         char buf[32];
-        sprintf_s(buf, "Can't playback buffer %u as it has not yet been recorded to!\n",
-                  playingIndex);
+        stbsp_sprintf(buf, "Can't playback buffer %u as it has not yet been recorded to!\n",
+                      playingIndex);
         OutputDebugStringA(buf);
         return;
     }
@@ -674,17 +680,17 @@ HandleRecordButton(AllState* allState, Input* input, i32 selectedIndex) {
 
     if (allState->playingIndex == replay_Buffer_Not_Playing) {
         if (allState->recordingIndex == replay_Buffer_Not_Recording) {
-            sprintf_s(buf, "L: Recording STARTED, selected: %u!\n", selectedIndex);
+            stbsp_sprintf(buf, "L: Recording STARTED, selected: %u!\n", selectedIndex);
             OutputDebugStringA(buf);
             BeginRecordInput(allState, selectedIndex);
         } else {
-            sprintf_s(buf, "L: Recording STOPPED, selected: %u!\n", selectedIndex);
+            stbsp_sprintf(buf, "L: Recording STOPPED, selected: %u!\n", selectedIndex);
             OutputDebugStringA(buf);
             EndRecordInput(allState);
             BeginInputPlayback(allState, selectedIndex);
         }
     } else {
-        sprintf_s(buf, "L: PLAYING STOPPED, selected: %u!\n", selectedIndex);
+        stbsp_sprintf(buf, "L: PLAYING STOPPED, selected: %u!\n", selectedIndex);
         OutputDebugStringA(buf);
         EndInputPlayback(allState);
     }
@@ -708,7 +714,7 @@ HandleSwitchReplayBuffer(AllState* allState, Input* input, i32 selectedIndex, bo
 
     allState->selectedIndex = selectedIndex;
     char buf[32];
-    sprintf_s(buf, "Replay buffer %u selected\n", selectedIndex);
+    stbsp_sprintf(buf, "Replay buffer %u selected\n", selectedIndex);
     OutputDebugStringA(buf);
 
     // Always clear previous input playback, had some problems when doing this only when not
@@ -755,7 +761,7 @@ ProcessPendingMessages(Input* input, AllState* allState) {
             }
 
             //char buf[32];
-            //sprintf_s(buf, "isDown: %d, wasDown: %d\n", isDown, wasDown);
+            //stbsp_sprintf(buf, "isDown: %d, wasDown: %d\n", isDown, wasDown);
             //OutputDebugStringA(buf);
 
             switch (vkCode) {
@@ -930,7 +936,7 @@ ProcessPendingMessages(Input* input, AllState* allState) {
             default: {
                 if (isDown) {
                     char buf[32];
-                    sprintf_s(buf, "vkCode: %llu NOT HANDLED\n", vkCode);
+                    stbsp_sprintf(buf, "vkCode: %llu NOT HANDLED\n", vkCode);
                     OutputDebugStringA(buf);
                 }
             } break;
@@ -972,8 +978,8 @@ HandleDebugCycleCounters(GameMemory* memory) {
 
         if (counter->hitCount) {
             char buf[128];
-            sprintf_s(buf, "    %d: %llu cy, %u h, %llu cy/h \n", i, counter->cycleCount,
-                      counter->hitCount, counter->cycleCount / counter->hitCount);
+            stbsp_sprintf(buf, "    %d: %llu cy, %u h, %llu cy/h \n", i, counter->cycleCount,
+                          counter->hitCount, counter->cycleCount / counter->hitCount);
             OutputDebugStringA(buf);
 
             counter->cycleCount = 0;
@@ -1239,10 +1245,10 @@ WinMain(
     const i32 win32MonitorHz{ GetDeviceCaps(deviceContext, VREFRESH) };
     if (win32MonitorHz > 1) {
         monitorHz = win32MonitorHz;
-        sprintf_s(buf, "Detected valid monitorHz: %d\n", monitorHz);
+        stbsp_sprintf(buf, "Detected valid monitorHz: %d\n", monitorHz);
         //monitorHz = 60; // To test delta time
     } else {
-        sprintf_s(buf, "Using default monitorHz: %d\n", monitorHz);
+        stbsp_sprintf(buf, "Using default monitorHz: %d\n", monitorHz);
     }
 
     OutputDebugStringA(buf);
@@ -1250,8 +1256,8 @@ WinMain(
     // NOTE : Could this be the same as monitorHz?
     const f32 gameUpdateHz{ static_cast<f32>(monitorHz) / 2.0f };
     const f32 targetSecondsPerFrame{ 1.0f / gameUpdateHz };
-    sprintf_s(buf, "gameUpdateHz: %.1f, targetSecondsPerFrame: %.6f (%.2f ms)\n", gameUpdateHz,
-              targetSecondsPerFrame, targetSecondsPerFrame * 1000.0f);
+    stbsp_sprintf(buf, "gameUpdateHz: %.1f, targetSecondsPerFrame: %.6f (%.2f ms)\n", gameUpdateHz,
+                  targetSecondsPerFrame, targetSecondsPerFrame * 1000.0f);
     OutputDebugStringA(buf);
 
     // DirectSound
@@ -1529,7 +1535,7 @@ WinMain(
 #if 0 // NOTE: if some macro?
         {
             char buf[64]; // yikes...
-            sprintf_s(buf, "frame: %.5f ms | FPS: %.2f | cycles: %.4f M\n", ms, FPS, cycleElapsedM);
+            stbsp_sprintf(buf, "frame: %.5f ms | FPS: %.2f | cycles: %.4f M\n", ms, FPS, cycleElapsedM);
             OutputDebugStringA(buf);
         }
 #endif
@@ -1542,5 +1548,8 @@ WinMain(
 
     ReleaseDC(windowHandle, deviceContext);
 
-    return 0;
+    // Do this to be safe now that we are CRT independent
+    ExitProcess(0);
+
+    //return 0;
 }

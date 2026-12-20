@@ -48,6 +48,7 @@ set "platform=win32"
 set "compiler=msvc"
 set "mode=debug"
 set "useAsan=0"
+set "nocrt=0"
 
 rem Additional arguments:
 rem clang, release, rel, asan
@@ -57,6 +58,7 @@ if "%clang%" == "1" set "compiler=clang"
 if "%rel%" == "1" set "mode=release"
 if "%release%" == "1" set "mode=release"
 if "%asan%" == "1" set "useAsan=1"
+if "%nocrt%" == "1" set "nocrt=1"
 
 echo [PLATFORM: %platform%]
 echo [COMPILER: %compiler%]
@@ -64,6 +66,10 @@ echo [CONFIG: %mode%]
 
 if "%useAsan%" == "1" (
     echo [ASAN: enabled]
+)
+
+if "%nocrt%" == "1" (
+    echo [CRT: disabled]
 )
 
 echo.
@@ -114,13 +120,21 @@ rem --- Compiler options -------------------------------------------------------
 set "cxx=cl"
 set "modeFlags=-MTd -Od -Zi"
 rem -favor:AMD64
-set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -nologo -std:c++20"
+rem TODO: make the game also CRT independent?
+set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -GS- -nologo -std:c++20"
+set "commonFlagsPlatform=%commonFlags%"
 rem /wd4100 unreferenced param /wd4189 local variable init but not referenced
 rem /wd4189 /wd4100
 set "commonWarnings=-W4 -wd4201 -wd4505 -wd4189 -wd4100"
 set "dllFlags=-LDd"
 rem Combine linkerFlags with clang version?
 set "linkerFlags=-link -OPT:REF -OPT:NOICF -INCREMENTAL:NO"
+set "linkerFlagsPlatform=%linkerFlags%"
+if "%nocrt%" == "1" (
+    set "commonFlagsPlatform=%commonFlagsPlatform% -Zl -Gs9999999"
+    set "linkerFlagsPlatform=%linkerFlagsPlatform% -STACK:0x100000,0x100000 -NODEFAULTLIB -SUBSYSTEM:WINDOWS -ENTRY:WinMain"
+)
+
 rem Visual studio broke with this one :D 4.9.2026, couldn't load symbols for the dll
 rem -PDB:handmade_%random%.pdb
 set "outDll=-Fe:handmade.dll"
@@ -133,7 +147,7 @@ if "%mode%" == "release" (
     set "dllFlags=-LD"
 )
 
-set "win32Libraries=User32.lib Gdi32.lib Winmm.lib"
+set "win32Libraries=User32.lib Gdi32.lib Winmm.lib Kernel32.lib"
 set "gameExportedFunctions=-EXPORT:UpdateAndRender -EXPORT:GetSoundSamples"
 
 if "%compiler%" == "clang" (
@@ -146,6 +160,8 @@ if "%compiler%" == "clang" (
     set "commonWarnings=-Wall -Wextra -Wpedantic -Wno-unused-function -Wno-missing-braces -Wno-unused-variable -Wno-unused-parameter -Wno-null-dereference -Wno-missing-field-initializers -Wno-gnu-anonymous-struct -Wno-nested-anon-types -Wno-sign-compare -Wno-gnu-zero-variadic-macro-arguments -Wno-unused-but-set-variable -Wno-unused-value"
     set "dllFlags=-shared"
     set "linkerFlags=-Wl,-opt:ref,-opt:noicf,-incremental:no"
+    rem TODO: no CRT for clang compile
+    set "linkerFlagsPlatform=%linkerFlags%"
     set "outDll=-o handmade.dll"
     set "outExe=-o win32_handmade.exe"
 
@@ -153,7 +169,7 @@ if "%compiler%" == "clang" (
         set "modeFlags=-O3"
     )
 
-    set "win32Libraries=-Wl,User32.lib,Gdi32.lib,Winmm.lib"
+    set "win32Libraries=-Wl,User32.lib,Gdi32.lib,Winmm.lib,Kernel32.lib"
     set "gameExportedFunctions=-Wl,-EXPORT:UpdateAndRender,-EXPORT:GetSoundSamples"
 )
 
@@ -165,9 +181,12 @@ if "%useAsan%" == "1" (
 
 set "modeFlags=%modeFlags% %sanitizeFlags%"
 
+rem TODO: make the game also CRT independent?
 set "commonFlags=%commonDefines% %modeFlags% %commonFlags% %commonWarnings%"
+set "commonFlagsPlatform=%commonDefines% %modeFlags% %commonFlagsPlatform% %commonWarnings%"
 
 echo %commonFlags%
+echo %linkerFlags%
 echo.
 
 rem delete all .pdb files
@@ -232,7 +251,12 @@ if "%compiler%" == "clang" (
     echo win32_handmade.cpp
 )
 
-%cxx% %commonFlags% ../src/platform/win32/win32_handmade.cpp -I ../src %outExe% %linkerFlags% %win32Libraries%
+echo.
+echo %commonFlagsPlatform%
+echo %linkerFlagsPlatform%
+
+rem Platform
+%cxx% %commonFlagsPlatform% ../src/platform/win32/win32_handmade.cpp -I ../src -I ../thirdparty %outExe% %linkerFlagsPlatform% %win32Libraries%
 if ERRORLEVEL 1 (
     set buildFailed=1
     echo [31m[1mwin32_handmade.cpp failed[0m[1m
