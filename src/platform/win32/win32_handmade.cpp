@@ -71,16 +71,26 @@
 //#include <cstdio> // printing functions
 // We use stb_printf now for printing
 
-#include "win32_crt.h" // MSVC compiler stuff to get rid of CRT
-
 #include "game/handmade.h"
 #include "game/handmade_input.h"
 
 #include "win32_handmade.h"
 
+// MSVC compiler stuff to get rid of CRT
+#include "win32_crt.h"
+
+#if COMPILER_LLVM
+#    pragma clang diagnostic push
+#    pragma clang diagnostic ignored "-Wlanguage-extension-token"
+#endif
+
 #define STB_SPRINTF_IMPLEMENTATION
 #define STB_SPRINTF_DECORATE // Remove prefixes
 #include "stb_sprintf.h"
+
+#if COMPILER_LLVM
+#    pragma clang diagnostic pop
+#endif
 
 GLOBAL bool32 gIsGameRunning;
 GLOBAL bool32 gIsGamePaused;
@@ -1052,6 +1062,9 @@ UnloadGameCode(GameCode* gamecode) {
 }
 
 } //namespace hm_win32
+
+// Work queue stuff
+#include <intrin.h>
 
 struct WorkQueueEntry {
     const char* stringToPrint;

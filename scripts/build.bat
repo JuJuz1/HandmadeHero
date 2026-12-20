@@ -122,17 +122,17 @@ set "modeFlags=-MTd -Od -Zi"
 rem -favor:AMD64
 rem TODO: make the game also CRT independent?
 set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -GS- -nologo -std:c++20"
-set "commonFlagsPlatform=%commonFlags%"
+set "commonFlagsPlatform=!commonFlags!"
 rem /wd4100 unreferenced param /wd4189 local variable init but not referenced
 rem /wd4189 /wd4100
 set "commonWarnings=-W4 -wd4201 -wd4505 -wd4189 -wd4100"
 set "dllFlags=-LDd"
 rem Combine linkerFlags with clang version?
 set "linkerFlags=-link -OPT:REF -OPT:NOICF -INCREMENTAL:NO"
-set "linkerFlagsPlatform=%linkerFlags%"
+set "linkerFlagsPlatform=!linkerFlags!"
 if "%nocrt%" == "1" (
-    set "commonFlagsPlatform=%commonFlagsPlatform% -Zl -Gs9999999"
-    set "linkerFlagsPlatform=%linkerFlagsPlatform% -STACK:0x100000,0x100000 -NODEFAULTLIB -SUBSYSTEM:WINDOWS -ENTRY:WinMain"
+    set "commonFlagsPlatform=!commonFlagsPlatform! -Zl -Gs9999999"
+    set "linkerFlagsPlatform=!linkerFlagsPlatform! -STACK:0x100000,0x100000 -NODEFAULTLIB -SUBSYSTEM:WINDOWS -ENTRY:WinMain"
 )
 
 rem Visual studio broke with this one :D 4.9.2026, couldn't load symbols for the dll
@@ -156,12 +156,20 @@ if "%compiler%" == "clang" (
     set "cxx=clang++"
     set "modeFlags=-O0 -g"
     set "commonFlags=-fno-exceptions -fno-rtti -std=c++20"
+    set "commonFlagsPlatform=!commonFlags!"
     rem Remove last two disabling warnings
     set "commonWarnings=-Wall -Wextra -Wpedantic -Wno-unused-function -Wno-missing-braces -Wno-unused-variable -Wno-unused-parameter -Wno-null-dereference -Wno-missing-field-initializers -Wno-gnu-anonymous-struct -Wno-nested-anon-types -Wno-sign-compare -Wno-gnu-zero-variadic-macro-arguments -Wno-unused-but-set-variable -Wno-unused-value"
     set "dllFlags=-shared"
     set "linkerFlags=-Wl,-opt:ref,-opt:noicf,-incremental:no"
     rem TODO: no CRT for clang compile
-    set "linkerFlagsPlatform=%linkerFlags%"
+    set "linkerFlagsPlatform=!linkerFlags!"
+    if "%nocrt%" == "1" (
+        set "commonFlagsPlatform=!commonFlagsPlatform! -fno-builtin -mno-stack-arg-probe"
+        rem -STACK:0x100000,0x100000 at the end because it's seperated by a comma...
+        rem gotta use -Xlinker...
+        set "linkerFlagsPlatform=!linkerFlagsPlatform!,-NODEFAULTLIB,-SUBSYSTEM:WINDOWS,-ENTRY:WinMain -Xlinker -STACK:0x100000,0x100000"
+    )
+
     set "outDll=-o handmade.dll"
     set "outExe=-o win32_handmade.exe"
 
