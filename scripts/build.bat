@@ -79,9 +79,9 @@ set useRealAssets=0
 
 if EXIST ..\data\original (
     set useRealAssets=1
-    echo Using original assets
+    rem echo Using original assets
 ) else (
-    echo Using default assets
+    rem echo Using default assets
 )
 
 set useCTime=1
