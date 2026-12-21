@@ -121,7 +121,7 @@ set "cxx=cl"
 set "modeFlags=-MTd -Od -Zi"
 rem -favor:AMD64
 rem TODO: make the game also CRT independent?
-set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -GS- -nologo -std:c++20"
+set "commonFlags=-Zc:__cplusplus -FC -Oi -EHa- -GR- -nologo -std:c++20"
 set "commonFlagsPlatform=!commonFlags!"
 rem /wd4100 unreferenced param /wd4189 local variable init but not referenced
 rem /wd4189 /wd4100
@@ -131,8 +131,9 @@ rem Combine linkerFlags with clang version?
 set "linkerFlags=-link -OPT:REF -OPT:NOICF -INCREMENTAL:NO"
 set "linkerFlagsPlatform=!linkerFlags!"
 if "%nocrt%" == "1" (
-    set "commonFlagsPlatform=!commonFlagsPlatform! -Zl -Gs9999999"
-    set "linkerFlagsPlatform=!linkerFlagsPlatform! -STACK:0x100000,0x100000 -NODEFAULTLIB -SUBSYSTEM:WINDOWS -ENTRY:WinMain"
+    rem Clear some flags and disable all unnecessary cruft
+    set "commonFlagsPlatform=!commonFlagsPlatform! -GS- -Gw"
+    set "linkerFlagsPlatform=!linkerFlagsPlatform! -fixed -SUBSYSTEM:WINDOWS -ENTRY:WinMain"
 )
 
 rem Visual studio broke with this one :D 4.9.2026, couldn't load symbols for the dll
@@ -142,6 +143,7 @@ set "outExe=-Fe:win32_handmade.exe"
 
 if "%mode%" == "release" (
     set "modeFlags=-MT -O2"
+    set "commonFlagsPlatform=!commonFlagsPlatform! -O2"
     rem check if we should use these
     rem set "modeFlags=!modeFlags! -fp:fast -fp:except-"
     set "dllFlags=-LD"
@@ -150,6 +152,10 @@ if "%mode%" == "release" (
 )
 
 set "win32Libraries=User32.lib Gdi32.lib Winmm.lib Kernel32.lib"
+if "%nocrt%" == "1" (
+    set "win32Libraries=!win32Libraries! libvcruntime.lib"
+)
+
 set "gameExportedFunctions=-EXPORT:UpdateAndRender -EXPORT:GetSoundSamples"
 
 if "%compiler%" == "clang" (
@@ -166,10 +172,10 @@ if "%compiler%" == "clang" (
     rem TODO: no CRT for clang compile
     set "linkerFlagsPlatform=!linkerFlags!"
     if "%nocrt%" == "1" (
-        set "commonFlagsPlatform=!commonFlagsPlatform! -fno-builtin -mno-stack-arg-probe"
-        rem -STACK:0x100000,0x100000 at the end because it's seperated by a comma...
-        rem gotta use -Xlinker...
-        set "linkerFlagsPlatform=!linkerFlagsPlatform!,-NODEFAULTLIB,-SUBSYSTEM:WINDOWS,-ENTRY:WinMain -Xlinker -STACK:0x100000,0x100000"
+        rem -mno-stack-arg-probe crashes, probably some stack-related thing
+        rem -fno-builtin is needed here to for at least: strlen
+        set "commonFlagsPlatform=!commonFlagsPlatform! -fno-builtin"
+        set "linkerFlagsPlatform=!linkerFlagsPlatform!,-SUBSYSTEM:WINDOWS,-ENTRY:WinMain"
     )
 
     set "outDll=-o handmade.dll"
@@ -179,7 +185,13 @@ if "%compiler%" == "clang" (
         set "modeFlags=-O3"
     )
 
+    set "modeFlagsPlatform=!modeFlags!"
+
     set "win32Libraries=-Wl,User32.lib,Gdi32.lib,Winmm.lib,Kernel32.lib"
+    if "%nocrt%" == "1" (
+        set "win32Libraries=!win32Libraries!,libvcruntime.lib"
+    )
+
     set "gameExportedFunctions=-Wl,-EXPORT:UpdateAndRender,-EXPORT:GetSoundSamples"
 )
 
@@ -193,7 +205,7 @@ set "modeFlags=%modeFlags% %sanitizeFlags%"
 
 rem TODO: make the game also CRT independent?
 set "commonFlags=%commonDefines% %modeFlags% %commonFlags% %commonWarnings%"
-set "commonFlagsPlatform=%commonDefines% %modeFlags% %commonFlagsPlatform% %commonWarnings%"
+set "commonFlagsPlatform=%commonDefines% %modeFlagsPlatform% %commonFlagsPlatform% %commonWarnings%"
 
 echo %commonFlags%
 echo %linkerFlags%
@@ -264,6 +276,7 @@ if "%compiler%" == "clang" (
 echo.
 echo %commonFlagsPlatform%
 echo %linkerFlagsPlatform%
+echo %win32Libraries%
 
 rem Platform
 %cxx% %commonFlagsPlatform% ../src/platform/win32/win32_handmade.cpp -I ../src -I ../thirdparty %outExe% %linkerFlagsPlatform% %win32Libraries%

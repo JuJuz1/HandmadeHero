@@ -1,6 +1,9 @@
 #ifndef WIN32_CRT_H
 #define WIN32_CRT_H
 
+// IMPORTANT: NO NEED TO INCLUDE THIS FILE WHEN LINKING WITH libvcruntime.lib !!!
+// 21/12/2026
+
 // Avoiding the CRT on Windows
 // https://hero.handmade.network/forums/code-discussion/t/94-guide_-_how_to_avoid_c_c++_runtime_on_windows
 // Essentially we have to provide some functionality the MSVC compiler uses internally
