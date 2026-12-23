@@ -103,6 +103,9 @@ rem for /f %%i in ('git rev-parse HEAD >nul') do set "gitHashFull=%%i"
 
 rem TODO: HANDMADE_INTERNAL=1 for release mode also for now
 set "commonDefines=-DHANDMADE_WIN32=1 -DHANDMADE_USE_REAL_ASSETS=%useRealAssets% -DHANDMADE_INTERNAL=1"
+if "%mode%" == "debug" (
+    set "commonDefines=!commonDefines! -DHANDMADE_DEBUG=1"
+)
 
 rem TODO: make ASAN work, seems to not work if we do DirectSound initialization stuff...
 rem pretty weird but disabling any dsound related stuff makes it work

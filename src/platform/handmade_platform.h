@@ -99,6 +99,12 @@ typedef double f64;
 
 typedef size_t memory_index;
 
+#if !HANDMADE_WEB
+// Ensure we are compiling as 64-bit for now...
+// NOTE: is this a good way?
+static_assert(sizeof(void*) == 8, "Size of pointer is not 8!");
+#endif
+
 #ifdef FLT_MAX
 #    define F32_MAX FLT_MAX
 #else

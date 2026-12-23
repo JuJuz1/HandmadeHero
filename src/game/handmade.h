@@ -68,12 +68,6 @@
 
 #include "platform/handmade_platform.h"
 
-#if !HANDMADE_WEB
-// Ensure we are compiling as 64-bit for now...
-// NOTE: is this a good way?
-static_assert(sizeof(void*) == 8, "Size of pointer is not 8!");
-#endif
-
 /*
 HANDMADE_INTERNAL:
     0: release builds
@@ -85,16 +79,57 @@ HANDMADE_DEBUG:
 */
 
 // TODO: use these ASSERT(s) vs assert from <cassert>?
-// probably just make this better to include more information (error messages and variadic
-// arguments of values?)
-#if HANDMADE_DEBUG
+#if 0
+#    if HANDMADE_DEBUG
 // clang-format off
 // clang-tidy NOLINTBEGIN
 #define ASSERT(expr) if (!(expr)) { *(static_cast<int*>(nullptr)) = 0; }
 // clang-format on
 // clang-tidy NOLINTEND
+#    else
+#        define ASSERT(expr)
+#    endif
+#endif
+
+// Real assert macro below instead of this null pointer garbage
+
+#if COMPILER_MSVC
+// or DebugBreak?
+#    define DEBUG_BREAK() __debugbreak()
+#elif COMPILER_LLVM
+#    define DEBUG_BREAK() __builtin_debugtrap()
+// NOT FINAL!
+// GCC and some others...
+//#elif defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+//#    define DEBUG_BREAK() __asm__ volatile("int3")
 #else
-#    define ASSERT(expr)
+// ?
+//#    define DEBUG_BREAK() __builtin_trap()
+#    define DEBUG_BREAK()
+#endif
+
+#if HANDMADE_DEBUG
+// Need this for good output
+#    include <stdio.h>
+// TODO: make it so that we can put a static string inside the ASSERT as a comment?
+// Probably not 100% needed as we can just place a comment nearby
+// This will probably suffice, we just ignore the comment
+// TODO: Doesn't work very well when printing from the game dll!
+// TODO: Make this call the platform's exported print function
+#    define ASSERT(expr, ...)                                                                      \
+        do {                                                                                       \
+            if (!(expr)) {                                                                         \
+                fprintf(stderr, "%s:%d: ASSERT(%s) failed %s\n", __FILE__, __LINE__, #expr,        \
+                        __func__);                                                                 \
+                fflush(stderr);                                                                    \
+                DEBUG_BREAK();                                                                     \
+            }                                                                                      \
+        } while (0)
+#else
+#    define ASSERT(expr)                                                                           \
+        do {                                                                                       \
+            (void)sizeof(!(expr));                                                                 \
+        } while (0)
 #endif
 
 // This is to detect invalid paths that we should never enter, BUT shouldn't cause a crash
